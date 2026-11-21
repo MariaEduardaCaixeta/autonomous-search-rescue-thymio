@@ -13,8 +13,10 @@ perception:
   victims: dolls
   dolls:
     gallery: victims/gallery.npz
-    # Max Bhattacharyya distance (0 = identical colours, 1 = nothing in common) to accept a match.
-    max_distance: 0.6
+    # P(doll | colour) above which a pixel is taken as part of that doll.
+    probability: 0.6
+    # Max Bhattacharyya distance (0 = identical colours, 1 = nothing in common) to accept a blob.
+    max_distance: 0.7
     # Smallest blob considered, as a fraction of the frame area.
     min_area: 0.003
   aruco_dictionary: DICT_4X4_250

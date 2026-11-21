@@ -120,8 +120,9 @@ class Detector:
                 )
             doll_detector = DollDetector(
                 DollGallery.load(gallery_path),
-                max_distance=p["dolls"].get("max_distance", 0.6),
+                max_distance=p["dolls"].get("max_distance", 0.7),
                 min_area=p["dolls"].get("min_area", 0.003),
+                probability=p["dolls"].get("probability", 0.6),
             )
         return cls(
             aruco_dictionary=p.get("aruco_dictionary", "DICT_4X4_250"),
@@ -150,7 +151,7 @@ class Detector:
             result.nodes.extend(self._detect_qr(gray, shape))
 
         if self.doll_detector is not None and frame.ndim == 3:
-            # Mask out node markers: their white paper is not cardboard.
+            # Mask out node markers so their paper is never taken for part of a doll.
             ignore = [tuple(cv2.boundingRect(n.corners.astype(np.float32))) for n in result.nodes]
             for m in self.doll_detector.detect(frame, ignore_boxes=ignore):
                 result.victims.append(

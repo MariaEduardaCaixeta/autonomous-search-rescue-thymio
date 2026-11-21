@@ -1,15 +1,11 @@
-"""Doll detection tests on a real photo of the four figures standing on the arena cardboard.
-
-The figures touch each other in the photo, so the detection tests paste each one, apart, onto
-a cardboard background (as they will stand in the arena).
-"""
+"""Doll detection tests on a real photo of the four figures standing on the arena cardboard."""
 from pathlib import Path
 
 import cv2
 import numpy as np
 import pytest
 
-from sar.dolls import CardboardModel, DollDetector, DollGallery
+from sar.dolls import DollDetector, DollGallery, segment_in_box
 from sar.perception import Detector
 
 PHOTO = Path(__file__).parent / "data" / "dolls_on_cardboard.jpg"
@@ -23,6 +19,11 @@ BOXES_640 = {
 FLOOR_640 = (100, 300, 450, 160)
 
 
+def _scaled(box, img):
+    k = img.shape[1] / 640
+    return tuple(int(v * k) for v in box)
+
+
 @pytest.fixture(scope="module")
 def photo() -> np.ndarray:
     img = cv2.imread(str(PHOTO))
@@ -30,29 +31,35 @@ def photo() -> np.ndarray:
     return img
 
 
-def _scaled(box, img):
-    k = img.shape[1] / 640
-    return tuple(int(v * k) for v in box)
-
-
 @pytest.fixture(scope="module")
 def gallery(photo) -> DollGallery:
-    x, y, w, h = _scaled(FLOOR_640, photo)
-    g = DollGallery(CardboardModel.from_sample(photo[y:y + h, x:x + w]))
-    for name, box in BOXES_640.items():
-        g.register(name, photo, _scaled(box, photo))
+    g = DollGallery()
+    boxes = [_scaled(b, photo) for b in BOXES_640.values()]
+    for name, box in zip(BOXES_640, boxes):
+        # All four dolls share the photo, so learn the background separately, without them.
+        g.register(name, photo, box, learn_background=False)
+    g.add_background(photo, exclude=boxes)
     return g
 
 
-def _scene(photo, gallery, scale, order):
+@pytest.fixture(scope="module")
+def detector(gallery) -> DollDetector:
+    return DollDetector(gallery)
+
+
+def _scene(photo, scale, order):
+    """Paste each doll (cut out with GrabCut) apart on a cardboard background."""
     x, y, w, h = _scaled(FLOOR_640, photo)
     scene = cv2.resize(photo[y:y + h, x:x + w], (1280, 720))
     for i, name in enumerate(order):
         bx, by, bw, bh = _scaled(BOXES_640[name], photo)
-        crop = cv2.resize(photo[by:by + bh, bx:bx + bw], None, fx=scale, fy=scale)
-        mask = gallery.cardboard.foreground(crop) > 0
+        pad = 10
+        crop = photo[by - pad:by + bh + pad, bx - pad:bx + bw + pad]
+        mask = segment_in_box(crop, (pad, pad, bw, bh)) > 0
+        crop = cv2.resize(crop, None, fx=scale, fy=scale)
+        mask = cv2.resize(mask.astype(np.uint8), None, fx=scale, fy=scale, interpolation=cv2.INTER_NEAREST) > 0
         ch, cw = crop.shape[:2]
-        region = scene[150:150 + ch, 40 + i * 310:40 + i * 310 + cw]
+        region = scene[100:100 + ch, 40 + i * 310:40 + i * 310 + cw]
         region[mask] = crop[mask]
     return scene
 
@@ -62,23 +69,29 @@ def _scene(photo, gallery, scale, order):
     ["red_suit", "silver_robot", "yellow_coat", "red_vest"],
     ["red_vest", "yellow_coat", "red_suit", "silver_robot"],
 ])
-def test_identifies_every_doll_when_apart(photo, gallery, scale, order):
-    scene = _scene(photo, gallery, scale, order)
-    matches = DollDetector(gallery).detect(scene)
-    found = sorted(matches, key=lambda m: m.box[0])
-    assert [m.name for m in found] == order
+def test_identifies_every_doll_when_apart(photo, detector, scale, order):
+    matches = detector.detect(_scene(photo, scale, order))
+    assert [m.name for m in sorted(matches, key=lambda m: m.box[0])] == order
 
 
-def test_empty_cardboard_has_no_victims(photo, gallery):
+def test_identifies_every_doll_even_when_touching(photo, detector):
+    # In the original photo the figures stand shoulder to shoulder.
+    matches = detector.detect(photo)
+    assert [m.name for m in sorted(matches, key=lambda m: m.box[0])] == list(BOXES_640)
+
+
+def test_empty_cardboard_has_no_victims(photo, detector):
     x, y, w, h = _scaled(FLOOR_640, photo)
-    empty = cv2.resize(photo[y:y + h, x:x + w], (1280, 720))
-    assert DollDetector(gallery).detect(empty) == []
+    assert detector.detect(cv2.resize(photo[y:y + h, x:x + w], (1280, 720))) == []
+    # Upper strip: wall cardboard, a darker fold and the corrugated edge, no dolls.
+    assert detector.detect(photo[: int(photo.shape[0] * 0.12)]) == []
 
 
-def test_the_two_red_dolls_are_distinct(gallery):
-    hist = {d.name: d.histogram for d in gallery.dolls}
-    d = cv2.compareHist(hist["red_suit"], hist["red_vest"], cv2.HISTCMP_BHATTACHARYYA)
-    assert d > 0.4
+def test_registration_separates_doll_from_cardboard(photo):
+    g = DollGallery()
+    _, fill = g.register("red_suit", photo, _scaled(BOXES_640["red_suit"], photo))
+    assert 0.3 < fill < 0.8
+    assert g.background.sum() > 0
 
 
 def test_gallery_round_trip(tmp_path, gallery):
@@ -86,11 +99,17 @@ def test_gallery_round_trip(tmp_path, gallery):
     gallery.save(path)
     loaded = DollGallery.load(path)
     assert [d.name for d in loaded.dolls] == [d.name for d in gallery.dolls]
-    assert np.allclose(loaded.dolls[0].histogram, gallery.dolls[0].histogram)
+    assert np.allclose(loaded.background, gallery.background)
 
 
-def test_detector_reports_dolls_as_victims(photo, gallery):
-    scene = _scene(photo, gallery, 0.7, list(BOXES_640))
-    p = Detector(doll_detector=DollDetector(gallery)).detect(scene, qr=False)
+def test_old_gallery_format_is_rejected(tmp_path):
+    path = tmp_path / "old.npz"
+    np.savez(path, names=np.array(["x"]))
+    with pytest.raises(ValueError, match="older version"):
+        DollGallery.load(path)
+
+
+def test_detector_reports_dolls_as_victims(photo, detector):
+    p = Detector(doll_detector=detector).detect(_scene(photo, 0.7, list(BOXES_640)), qr=False)
     assert sorted(v.name for v in p.victims) == sorted(BOXES_640)
     assert all(-1 <= v.offset_x <= 1 and v.area > 0 for v in p.victims)

@@ -13,7 +13,7 @@ Course project for *Visão Computacional e Sistemas Robóticos* (Universidade Lu
 iPhone (Continuity Camera) ──video──▶ Mac (Python)
                                        ├─ sar/camera.py      latest-frame grabber
                                        ├─ sar/perception.py  QR nodes + victims
-                                       ├─ sar/dolls.py       doll detection (cardboard vs. colour)
+                                       ├─ sar/dolls.py       doll detection (colour histograms)
                                        ├─ sar/world_map.py   graph, BFS, turn per node
                                        ├─ sar/mission.py     progress and end criterion
                                        └─ sar/robot.py  ◀──tdmclient──▶  Thymio
@@ -25,10 +25,11 @@ Key ideas:
 - **QR codes carry node and heading** (`I1:E` = "you are at I1, facing East"), and the map
   stores the absolute direction of each corridor. That is how the robot knows which corridor to
   take at a junction. See [`maps/arena.yaml`](maps/arena.yaml).
-- **Victims are toy figures, recognised without a trained model.** Anything that departs from
-  the cardboard colour is a candidate, and each candidate is identified by comparing its colour
-  histogram with the registered dolls. Dolls must stand apart, on the same cardboard, under even
-  light. ArUco victims remain available with `perception.victims: aruco`.
+- **Victims are toy figures, recognised without a trained model.** Each doll and the arena
+  background are learned as colour histograms; every pixel gets P(doll | colour) against the
+  background and the other dolls (histogram back-projection), and blobs are verified against the
+  doll's histogram. Register the dolls in the arena lighting. ArUco victims remain available with
+  `perception.victims: aruco`.
 - **Sound runs on the robot.** An Aseba program loaded at connect time handles a `victim`
   event (blink + beep) and an emergency stop that zeroes forward motion if a front IR sensor
   gets too close, without waiting for the PC.
@@ -54,7 +55,7 @@ pip install -r requirements.txt
 
 ```bash
 python -m tools.make_markers               # printable A4 PDF with the node QR codes: markers_out/markers.pdf
-python -m tools.register_dolls             # learn the cardboard colour and register each doll
+python -m tools.register_dolls             # learn the arena background and register each doll
 python -m tools.perception_demo            # M1 demo: live detections over the video
 python -m tools.robot_check                # connect, read IR, signal a victim, small turn
 pytest                                     # unit tests (no hardware needed)
