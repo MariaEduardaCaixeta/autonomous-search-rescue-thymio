@@ -19,6 +19,7 @@ class VictimRecord:
     victim_id: int
     node: str
     t: float  # seconds since mission start
+    name: str = ""
 
 
 @dataclass
@@ -40,11 +41,11 @@ class MissionProgress:
     def room_scanned(self, room: str) -> None:
         self.visited_rooms.add(room)
 
-    def register_victim(self, victim_id: int, node: str) -> bool:
+    def register_victim(self, victim_id: int, node: str, name: str = "") -> bool:
         """Return True if this is a new victim (and should therefore be signalled)."""
         if victim_id in self.victims:
             return False
-        self.victims[victim_id] = VictimRecord(victim_id, node, round(self.elapsed(), 2))
+        self.victims[victim_id] = VictimRecord(victim_id, node, round(self.elapsed(), 2), name)
         return True
 
     def next_path(self, current: str) -> list[str] | None:

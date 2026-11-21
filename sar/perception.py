@@ -1,8 +1,8 @@
-"""Detection of nodes (QR codes) and victims (ArUco markers).
+"""Detection of nodes (QR codes) and victims (toy figures or ArUco markers).
 
-No trained model: QRCodeDetector reads the QR content and ArucoDetector returns ID and corners.
-For the approach, the marker position in the image is enough: the horizontal offset tells which
-way to turn and the area tells whether the robot is close.
+No trained model: QRCodeDetector reads the QR content, victims are either registered dolls
+(see sar/dolls.py) or ArUco markers. For the approach, the position in the image is enough: the
+horizontal offset tells which way to turn and the area tells whether the robot is close.
 """
 from __future__ import annotations
 
@@ -10,6 +10,8 @@ from dataclasses import dataclass, field
 
 import cv2
 import numpy as np
+
+from .dolls import DollDetector, DollGallery
 
 HEADINGS = ("N", "E", "S", "W")
 
@@ -48,7 +50,12 @@ class NodeSighting(Marker):
 
 @dataclass
 class VictimSighting(Marker):
-    victim_id: int = -1
+    victim_id: int = -1  # ArUco ID, or the doll's index in the gallery
+    name: str = ""
+
+
+def _box_corners(x: int, y: int, w: int, h: int) -> np.ndarray:
+    return np.array([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], dtype=np.float32)
 
 
 @dataclass
@@ -85,6 +92,7 @@ class Detector:
         victim_ids: tuple[int, int] = (100, 199),
         node_aruco_ids: tuple[int, int] | None = None,
         node_aruco_names: dict[int, str] | None = None,
+        doll_detector: DollDetector | None = None,
     ):
         dictionary = cv2.aruco.getPredefinedDictionary(getattr(cv2.aruco, aruco_dictionary))
         params = cv2.aruco.DetectorParameters()
@@ -94,14 +102,32 @@ class Detector:
         # Plan B: nodes as ArUco markers (IDs in this range), mapped to node names.
         self.node_aruco_ids = node_aruco_ids
         self.node_aruco_names = node_aruco_names or {}
+        # When set, victims are dolls and ArUco markers are only used for plan B nodes.
+        self.doll_detector = doll_detector
 
     @classmethod
     def from_config(cls, cfg: dict) -> "Detector":
+        from .config import resolve
+
         p = cfg["perception"]
+        doll_detector = None
+        if p.get("victims", "aruco") == "dolls":
+            gallery_path = resolve(p["dolls"]["gallery"])
+            if not gallery_path.exists():
+                raise FileNotFoundError(
+                    f"No doll gallery at {gallery_path}. Register the dolls first: "
+                    "python -m tools.register_dolls"
+                )
+            doll_detector = DollDetector(
+                DollGallery.load(gallery_path),
+                max_distance=p["dolls"].get("max_distance", 0.6),
+                min_area=p["dolls"].get("min_area", 0.003),
+            )
         return cls(
             aruco_dictionary=p.get("aruco_dictionary", "DICT_4X4_250"),
             victim_ids=tuple(p.get("victim_ids", (100, 199))),
             node_aruco_ids=tuple(p["node_aruco_ids"]) if p.get("node_aruco_ids") else None,
+            doll_detector=doll_detector,
         )
 
     def detect(self, frame: np.ndarray, qr: bool = True) -> Perception:
@@ -114,7 +140,7 @@ class Detector:
             for c, i in zip(corners, ids.flatten()):
                 i = int(i)
                 pts = c.reshape(4, 2)
-                if self.victim_ids[0] <= i <= self.victim_ids[1]:
+                if self.doll_detector is None and self.victim_ids[0] <= i <= self.victim_ids[1]:
                     result.victims.append(VictimSighting(pts, shape, victim_id=i))
                 elif self.node_aruco_ids and self.node_aruco_ids[0] <= i <= self.node_aruco_ids[1]:
                     name = self.node_aruco_names.get(i, str(i))
@@ -122,6 +148,14 @@ class Detector:
 
         if qr:
             result.nodes.extend(self._detect_qr(gray, shape))
+
+        if self.doll_detector is not None and frame.ndim == 3:
+            # Mask out node markers: their white paper is not cardboard.
+            ignore = [tuple(cv2.boundingRect(n.corners.astype(np.float32))) for n in result.nodes]
+            for m in self.doll_detector.detect(frame, ignore_boxes=ignore):
+                result.victims.append(
+                    VictimSighting(_box_corners(*m.box), shape, victim_id=m.doll_index, name=m.name)
+                )
         return result
 
     def _detect_qr(self, gray: np.ndarray, shape: tuple[int, int]) -> list[NodeSighting]:
@@ -149,7 +183,7 @@ def draw(frame: np.ndarray, perception: Perception) -> np.ndarray:
     for v in perception.victims:
         pts = v.corners.astype(int)
         cv2.polylines(out, [pts], True, (0, 0, 255), 3)
-        label = f"VICTIM {v.victim_id} dx={v.offset_x:+.2f} a={v.area:.3f}"
+        label = f"VICTIM {v.name or v.victim_id} dx={v.offset_x:+.2f} a={v.area:.3f}"
         cv2.putText(out, label, tuple(int(p) for p in pts[0]), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 255), 2)
     h, w = out.shape[:2]
     cv2.line(out, (w // 2, 0), (w // 2, h), (200, 200, 200), 1)

@@ -9,8 +9,17 @@ camera:
   height: 720
 
 perception:
+  # Victims: "dolls" (registered toy figures, see tools/register_dolls.py) or "aruco" (markers).
+  victims: dolls
+  dolls:
+    gallery: victims/gallery.npz
+    # Max Bhattacharyya distance (0 = identical colours, 1 = nothing in common) to accept a match.
+    max_distance: 0.6
+    # Smallest blob considered, as a fraction of the frame area.
+    min_area: 0.003
   aruco_dictionary: DICT_4X4_250
-  # ArUco ID ranges. Victims use 100-199; 0-49 is reserved for plan B (nodes as ArUco markers).
+  # ArUco ID ranges. Victim markers use 100-199 (only when victims: aruco);
+  # 0-49 is reserved for plan B (nodes as ArUco markers).
   victim_ids: [100, 199]
   node_aruco_ids: [0, 49]
   # Fraction of the image area above which a victim is considered "close".

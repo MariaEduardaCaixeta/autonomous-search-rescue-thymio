@@ -130,7 +130,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--map", default=cfg["map"])
     parser.add_argument("--out", default="markers_out")
-    parser.add_argument("--victims", type=int, default=6, help="number of victim markers")
+    default_victims = 0 if cfg["perception"].get("victims") == "dolls" else 6
+    parser.add_argument("--victims", type=int, default=default_victims,
+                        help="number of ArUco victim markers (default 0 when victims are dolls)")
     parser.add_argument("--size-cm", type=float, default=7.5, help="printed marker side in cm")
     args = parser.parse_args()
 

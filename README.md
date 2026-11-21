@@ -2,8 +2,8 @@
 
 Autonomous search and rescue mission with a Thymio Wireless robot, an iPhone as the onboard
 camera and all the processing in Python on a Mac. The robot knows the arena map, reads QR codes
-on the nodes (rooms and junctions) to localise itself, looks for victims marked with ArUco
-markers and signals each one with a red blink and a beep.
+on the nodes (rooms and junctions) to localise itself, looks for victims (toy figures) and
+signals each one with a red blink and a beep.
 
 Course project for *Visão Computacional e Sistemas Robóticos* (Universidade Lusófona).
 
@@ -12,7 +12,8 @@ Course project for *Visão Computacional e Sistemas Robóticos* (Universidade Lu
 ```
 iPhone (Continuity Camera) ──video──▶ Mac (Python)
                                        ├─ sar/camera.py      latest-frame grabber
-                                       ├─ sar/perception.py  QR nodes + ArUco victims
+                                       ├─ sar/perception.py  QR nodes + victims
+                                       ├─ sar/dolls.py       doll detection (cardboard vs. colour)
                                        ├─ sar/world_map.py   graph, BFS, turn per node
                                        ├─ sar/mission.py     progress and end criterion
                                        └─ sar/robot.py  ◀──tdmclient──▶  Thymio
@@ -24,6 +25,10 @@ Key ideas:
 - **QR codes carry node and heading** (`I1:E` = "you are at I1, facing East"), and the map
   stores the absolute direction of each corridor. That is how the robot knows which corridor to
   take at a junction. See [`maps/arena.yaml`](maps/arena.yaml).
+- **Victims are toy figures, recognised without a trained model.** Anything that departs from
+  the cardboard colour is a candidate, and each candidate is identified by comparing its colour
+  histogram with the registered dolls. Dolls must stand apart, on the same cardboard, under even
+  light. ArUco victims remain available with `perception.victims: aruco`.
 - **Sound runs on the robot.** An Aseba program loaded at connect time handles a `victim`
   event (blink + beep) and an emergency stop that zeroes forward motion if a front IR sensor
   gets too close, without waiting for the PC.
@@ -48,7 +53,8 @@ pip install -r requirements.txt
 ## Usage
 
 ```bash
-python -m tools.make_markers --victims 6   # printable QR codes and ArUco markers in markers_out/
+python -m tools.make_markers               # printable A4 PDF with the node QR codes: markers_out/markers.pdf
+python -m tools.register_dolls             # learn the cardboard colour and register each doll
 python -m tools.perception_demo            # M1 demo: live detections over the video
 python -m tools.robot_check                # connect, read IR, signal a victim, small turn
 pytest                                     # unit tests (no hardware needed)
@@ -61,6 +67,6 @@ the height of the iPhone lens, on the wall the robot faces when it arrives from 
 
 | Milestone | Scope | State |
 | --- | --- | --- |
-| M1 Perception | camera, QR/ArUco detection, Thymio link, markers | scaffold done, needs hardware tests |
+| M1 Perception | camera, QR and doll detection, Thymio link, markers | scaffold done, needs hardware tests |
 | M2 Navigation | wall following, turns, state machine | not started |
 | M3 Mission | room scan, victim approach, report, metrics | not started |
