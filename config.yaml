@@ -1,0 +1,26 @@
+# System configuration. Numeric values are starting points: tune them during M1/M2 tests.
+
+camera:
+  # Continuity Camera (Mac): webcam index. Try 0, 1, 2 with `python -m tools.perception_demo --list`.
+  # Wi-Fi webcam app: use a URL instead, e.g. "http://192.168.1.20:4747/video".
+  # Recorded video for offline tests: a file path, e.g. "recordings/corridor.mp4".
+  source: 0
+  width: 1280
+  height: 720
+
+perception:
+  aruco_dictionary: DICT_4X4_250
+  # ArUco ID ranges. Victims use 100-199; 0-49 is reserved for plan B (nodes as ArUco markers).
+  victim_ids: [100, 199]
+  node_aruco_ids: [0, 49]
+  # Fraction of the image area above which a victim is considered "close".
+  victim_close_area: 0.04
+
+robot:
+  # Speeds in Thymio units (-500 to 500; 500 is roughly 20 cm/s).
+  cruise_speed: 120
+  turn_speed: 100
+  # prox.horizontal reading (0 to ~4500) above which the on-robot Aseba program blocks forward motion.
+  emergency_stop_threshold: 4000
+
+map: maps/arena.yaml
