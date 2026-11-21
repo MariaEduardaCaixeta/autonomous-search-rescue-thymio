@@ -68,15 +68,23 @@ class CameraSource:
             if self._file_period:
                 time.sleep(self._file_period)
 
-    def read(self, timeout: float = 2.0) -> tuple[np.ndarray, float]:
-        """Return (frame, arrival time). Waits up to `timeout` for the first frame."""
+    def read(self, timeout: float = 10.0) -> tuple[np.ndarray, float]:
+        """Return (frame, arrival time). Waits up to `timeout` for the first frame.
+
+        The Continuity Camera can take several seconds to deliver its first frame while the
+        iPhone wakes up and connects, so the default timeout is generous.
+        """
         deadline = time.monotonic() + timeout
         while True:
             with self._lock:
                 if self._frame is not None:
                     return self._frame.copy(), self._frame_time
             if time.monotonic() > deadline or not self._running:
-                raise TimeoutError("No frames from the camera")
+                raise TimeoutError(
+                    f"No frames from camera {self.source!r} after {timeout:.0f} s. "
+                    "Check that it is the right index (try another one with --source) "
+                    "and, for the Continuity Camera, that the iPhone is locked, still and near the Mac."
+                )
             time.sleep(0.005)
 
     @property
