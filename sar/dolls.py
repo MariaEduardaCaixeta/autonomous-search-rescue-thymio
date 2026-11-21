@@ -129,6 +129,7 @@ class DollMatch:
     name: str
     distance: float
     box: tuple[int, int, int, int]  # x, y, w, h in original frame pixels
+    accepted: bool = True  # False only in debug output: best match was too far
 
 
 def _to_work_size(bgr: np.ndarray, width: int = WORK_WIDTH) -> np.ndarray:
@@ -144,9 +145,18 @@ class DollDetector:
         self.max_distance = max_distance
         self.min_area = min_area  # minimum blob area as a fraction of the frame
 
-    def detect(self, bgr: np.ndarray, ignore_boxes: list[tuple[int, int, int, int]] | None = None) -> list[DollMatch]:
+    def detect(
+        self,
+        bgr: np.ndarray,
+        ignore_boxes: list[tuple[int, int, int, int]] | None = None,
+        debug: list[DollMatch] | None = None,
+    ) -> list[DollMatch]:
         """Find registered dolls. `ignore_boxes` (x, y, w, h in frame pixels) are masked out,
-        e.g. QR codes, whose white paper would otherwise show up as foreground."""
+        e.g. QR codes, whose white paper would otherwise show up as foreground.
+
+        If `debug` is a list, every blob above a quarter of `min_area` is appended to it with its
+        closest doll and distance, including the rejected ones (accepted=False).
+        """
         if not self.gallery.dolls:
             return []
         scale = WORK_WIDTH / bgr.shape[1]
@@ -161,7 +171,7 @@ class DollDetector:
         candidates: list[DollMatch] = []
         for i in range(1, n):
             x, y, w, h, area = stats[i]
-            if area < min_px:
+            if area < (min_px / 4 if debug is not None else min_px):
                 continue
             blob = (labels[y:y + h, x:x + w] == i).astype(np.uint8) * 255
             hist = colour_histogram(small[y:y + h, x:x + w], blob)
@@ -169,9 +179,13 @@ class DollDetector:
                 cv2.compareHist(hist, d.histogram, cv2.HISTCMP_BHATTACHARYYA) for d in self.gallery.dolls
             ]
             best = int(np.argmin(distances))
-            if distances[best] <= self.max_distance:
-                box = (int(x / scale), int(y / scale), int(w / scale), int(h / scale))
-                candidates.append(DollMatch(best, self.gallery.dolls[best].name, float(distances[best]), box))
+            box = (int(x / scale), int(y / scale), int(w / scale), int(h / scale))
+            ok = distances[best] <= self.max_distance and area >= min_px
+            match = DollMatch(best, self.gallery.dolls[best].name, float(distances[best]), box, ok)
+            if debug is not None:
+                debug.append(match)
+            if ok:
+                candidates.append(match)
 
         # A doll is unique: if several blobs match the same doll, keep the closest match.
         best_per_doll: dict[int, DollMatch] = {}

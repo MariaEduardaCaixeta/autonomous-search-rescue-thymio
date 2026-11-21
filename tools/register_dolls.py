@@ -5,8 +5,11 @@ Steps (window focused):
          Do this first, in the arena lighting.
   space  freeze the frame, drag a box around ONE doll standing on the cardboard, press Enter,
          then type its name in the terminal. Repeat 3-5 times per doll, turning it a bit each time.
-  t      toggle live test: registered dolls found in the image are boxed with their name.
+  t      toggle live test: dolls found are boxed in red with their name; grey boxes are blobs
+         that were rejected, with the closest doll and why ("far" = colours too different,
+         "small" = blob too small).
   m      toggle the foreground view (what the detector considers "not cardboard").
+  f      save the raw camera frame to recordings/ (to send for offline debugging).
   s      save the gallery.
   q      quit (saves if there are unsaved changes).
 
@@ -39,6 +42,7 @@ def print_gallery(gallery: DollGallery | None) -> None:
         print("No dolls registered yet.")
         return
     print("Registered dolls:", ", ".join(f"{d.name} ({d.samples} views)" for d in gallery.dolls))
+    print("Cardboard colour (Lab):", gallery.cardboard.lab_mean.round(1))
 
 
 def main() -> None:
@@ -71,11 +75,21 @@ def main() -> None:
 
             if gallery is not None and show_test:
                 detector = DollDetector(gallery, dolls_cfg.get("max_distance", 0.6), dolls_cfg.get("min_area", 0.003))
-                for m in detector.detect(frame):
+                blobs: list = []
+                found = detector.detect(frame, debug=blobs)
+                found_ids = {id(m) for m in found}
+                for m in blobs:
                     x, y, w, h = m.box
-                    cv2.rectangle(view, (x, y), (x + w, y + h), (0, 0, 255), 3)
-                    cv2.putText(view, f"{m.name} d={m.distance:.2f}", (x, max(30, y - 10)),
-                                cv2.FONT_HERSHEY_SIMPLEX, 0.9, (0, 0, 255), 2)
+                    if id(m) in found_ids:
+                        colour, label = (0, 0, 255), f"{m.name} d={m.distance:.2f}"
+                    else:
+                        # Rejected: grey box with the closest doll and its distance.
+                        why = "small" if m.distance <= detector.max_distance else "far"
+                        colour, label = (160, 160, 160), f"{m.name}? d={m.distance:.2f} ({why})"
+                    cv2.rectangle(view, (x, y), (x + w, y + h), colour, 3)
+                    cv2.putText(view, label, (x, max(60, y - 10)), cv2.FONT_HERSHEY_SIMPLEX, 0.8, colour, 2)
+                cv2.putText(view, f"blobs: {len(blobs)}  found: {len(found)}", (10, 65),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 0), 2)
 
             status = "b: cardboard" if gallery is None else "space: add doll view | t: test | m: mask | s: save | q: quit"
             cv2.putText(view, status, (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 0), 2)
@@ -105,6 +119,11 @@ def main() -> None:
                             doll = gallery.register(name, frame, box)
                             dirty = True
                             print(f"Added a view of {doll.name} ({doll.samples} views).")
+                            x, y, w, h = box
+                            small = cv2.resize(frame[y:y + h, x:x + w], None, fx=640 / frame.shape[1], fy=640 / frame.shape[1])
+                            cover = cv2.countNonZero(gallery.cardboard.foreground(small)) / max(1, small.shape[0] * small.shape[1])
+                            print(f"  {cover:.0%} of the box is 'not cardboard' (a doll usually covers 20-60%;"
+                                  " near 100% means the cardboard sample is wrong, press b again).")
                         except ValueError as e:
                             print(e)
                 print_gallery(gallery)
@@ -112,6 +131,13 @@ def main() -> None:
                 show_test = not show_test
             elif key == ord("m"):
                 show_mask = not show_mask
+            elif key == ord("f"):
+                import time
+
+                out = resolve("recordings") / f"frame_{int(time.time())}.png"
+                out.parent.mkdir(exist_ok=True)
+                cv2.imwrite(str(out), frame)
+                print(f"Raw frame saved to {out}")
             elif key == ord("s") and gallery is not None:
                 gallery.save(path)
                 dirty = False
