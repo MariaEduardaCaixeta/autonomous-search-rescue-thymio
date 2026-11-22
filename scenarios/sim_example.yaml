@@ -1,0 +1,13 @@
+# Simulator scenario for `python -m sar.main --sim`. Uses the map from config.yaml.
+# victims: room and direction from the room centre (degrees clockwise from North).
+# obstacles: corridors physically blocked halfway (the robot must detect it and replan).
+# turn_scale: real rotation / rotation assumed by odometry (1.0 = perfectly calibrated).
+
+victims:
+  - {name: red_suit, room: B, angle: 90}
+  - {name: silver_robot, room: C, angle: 200}
+  - {name: yellow_coat, room: C, angle: 300}
+obstacles: []
+turn_scale: 1.0
+corridor_cm: 50
+room_radius_cm: 35
