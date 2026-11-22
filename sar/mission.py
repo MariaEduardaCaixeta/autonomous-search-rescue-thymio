@@ -4,12 +4,13 @@
   reachable unvisited rooms remain (the report then says how many are missing).
 - Unknown victim count: the mission ends only when every reachable room has been scanned.
 
-The full state machine (EXPLORING, AVOIDING, AT_NODE, APPROACHING, DONE) comes in M2.
+The state machine that drives the robot lives in sar/controller.py.
 """
 from __future__ import annotations
 
 import time
 from dataclasses import dataclass, field
+from typing import Callable
 
 from .world_map import WorldMap
 
@@ -26,13 +27,19 @@ class VictimRecord:
 class MissionProgress:
     world: WorldMap
     expected_victims: int | None = None  # None = "unknown count" mode
-    started_at: float = field(default_factory=time.monotonic)
+    clock: Callable[[], float] = time.monotonic  # the controller swaps in its own mission clock
+    started_at: float | None = None
     visited_rooms: set[str] = field(default_factory=set)
     victims: dict[int, VictimRecord] = field(default_factory=dict)
     route: list[str] = field(default_factory=list)
+    blocked_edges: list[tuple[str, str]] = field(default_factory=list)
+
+    def __post_init__(self) -> None:
+        if self.started_at is None:
+            self.started_at = self.clock()
 
     def elapsed(self) -> float:
-        return time.monotonic() - self.started_at
+        return self.clock() - self.started_at
 
     def arrive(self, node: str) -> None:
         if not self.route or self.route[-1] != node:
@@ -78,6 +85,7 @@ class MissionProgress:
             "rooms_visited": sorted(self.visited_rooms),
             "rooms_total": len(self.world.rooms),
             "route": self.route,
+            "blocked_corridors": [list(e) for e in self.blocked_edges],
             "elapsed_s": round(self.elapsed(), 2),
             "end_reason": self.end_reason(current),
         }
