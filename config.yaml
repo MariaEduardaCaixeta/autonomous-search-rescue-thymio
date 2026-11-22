@@ -35,3 +35,39 @@ robot:
   emergency_stop_threshold: 4000
 
 map: maps/arena.yaml
+
+# M2: low-level motion (sar/navigation.py). Calibrate with `python -m tools.nav_check`.
+navigation:
+  # Odometry: Thymio speed units -> cm/s and distance between the wheels.
+  speed_to_cms: 0.04
+  wheel_base_cm: 9.4
+  turn_tolerance_deg: 3.0
+  # Corridor following: P control on the diagonal front IR sensors (0 and 4).
+  wall_gain: 0.03
+  wall_seen: 400
+  wall_target: 1500
+  max_correction: 80
+  heading_gain: 2.0
+  # Obstacles: front sensors above obstacle_threshold = something ahead; below front_clear = free.
+  obstacle_threshold: 2500
+  front_clear: 1200
+  slow_down_from: 1200
+
+# M2/M3: mission behaviour (sar/controller.py).
+mission:
+  period: 0.1  # control loop period (s)
+  node_close_area: 0.04  # QR this big = arrived at the node
+  arrive_front_stop: 2500
+  arrive_timeout: 15.0
+  room_backoff_cm: 8.0
+  scan_step_deg: 30.0
+  scan_pause: 0.6
+  scan_turn_speed: 60
+  victim_confirm_frames: 2
+  approach_speed: 70
+  approach_gain: 60.0
+  approach_front_stop: 2000
+  signal_time: 2.0
+  edge_timeout: 40.0
+  blocked_timeout: 8.0
+  max_avoid_attempts: 3
