@@ -1,0 +1,19 @@
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def load_config(path: str | Path = ROOT / "config.yaml") -> dict[str, Any]:
+    with open(path, encoding="utf-8") as f:
+        return yaml.safe_load(f)
+
+
+def resolve(path: str | Path) -> Path:
+    """Relative paths in the config are relative to the repository root."""
+    p = Path(path)
+    return p if p.is_absolute() else ROOT / p
