@@ -83,7 +83,7 @@ class ThymioRobot:
         if error is not None:
             raise RuntimeError(f"Failed to compile the Aseba program: {error}")
         await self.node.run()
-        await self.node.wait_for_variables({"prox.horizontal", "estop"})
+        await self.node.wait_for_variables({"prox.horizontal", "estop", "motor.left.speed", "motor.right.speed"})
 
     async def set_speed(self, left: float, right: float) -> None:
         await self.node.set_variables(
