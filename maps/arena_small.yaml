@@ -1,0 +1,17 @@
+# Smaller arena: one junction and three rooms (fits the proposal's "three to four rooms").
+#
+# Same conventions as arena.yaml: exits by absolute direction (N, E, S, W), right angles only,
+# QR codes contain "NODE:HEADING" (the direction the robot faces when it reads the code), and
+# edges must be symmetric.
+#
+# Built with 20 cm wide corridors 30 cm long, a 40 x 40 cm junction and 50 x 50 cm rooms.
+
+start: S
+start_heading: E
+
+nodes:
+  S:  {type: start,    exits: {E: I1}}
+  I1: {type: junction, exits: {W: S, N: A, S: B, E: C}}
+  A:  {type: room,     exits: {S: I1}}
+  B:  {type: room,     exits: {N: I1}}
+  C:  {type: room,     exits: {W: I1}}
