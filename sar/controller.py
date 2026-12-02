@@ -62,6 +62,7 @@ class MissionParams:
     # `junction_forward_cm` further (odometry) to stand in the middle before turning.
     junction_close_area: float | None = None
     junction_forward_cm: float = 0.0
+    room_steer_gain: float = 25.0  # steering towards a room's QR while arriving (0 = keep heading)
     # Room scan: rotate in steps and pause on each (sharper frames, time to detect).
     scan_step_deg: float = 30.0
     scan_pause: float = 0.6
@@ -428,8 +429,12 @@ class MissionController:
         if lost:
             self._set_state(State.EXPLORING)
             return Command()
-        # Keep driving along the corridor heading. Junction QRs sit beside the opening, not on the
-        # centre line, so steering towards them pulls the robot into the corner and makes it zig-zag.
+        # Junction QRs sit beside the opening, not on the centre line: steering towards them pulls
+        # the robot into the corner, so keep the corridor heading. A room QR is centred on the back
+        # wall, so steer gently towards it to end up in the middle of the room.
+        is_room = self.world.nodes[self._arrive_target].type == "room"
+        if sighting is not None and is_room and self.p.room_steer_gain > 0:
+            return Command(*nav.steer_to(sighting.offset_x, self.np.cruise_speed, self.p.room_steer_gain))
         return Command(*nav.corridor_follow(obs.prox, self.np, self._heading_error()))
 
     def _close_area(self, node: str | None) -> float:
