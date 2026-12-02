@@ -179,7 +179,7 @@ def draw(frame: np.ndarray, perception: Perception) -> np.ndarray:
     for n in perception.nodes:
         pts = n.corners.astype(int)
         cv2.polylines(out, [pts], True, (255, 160, 0), 3)
-        label = f"NODE {n.node}" + (f" facing {n.heading}" if n.heading else "")
+        label = f"NODE {n.node} a={n.area:.3f}" + (f" facing {n.heading}" if n.heading else "")
         cv2.putText(out, label, tuple(int(p) for p in pts[0]), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255, 160, 0), 2)
     for v in perception.victims:
         pts = v.corners.astype(int)

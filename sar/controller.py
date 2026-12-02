@@ -57,6 +57,11 @@ class MissionParams:
     arrive_timeout: float = 15.0
     qr_lost_timeout: float = 1.5  # QR out of view this long while arriving: assume arrived
     room_backoff_cm: float = 8.0  # back off from the room's back wall before scanning
+    # Junction QRs sit beside the openings and leave the frame before the robot reaches the centre.
+    # If set, a junction counts as reached when its QR looks this big, and the robot then drives
+    # `junction_forward_cm` further (odometry) to stand in the middle before turning.
+    junction_close_area: float | None = None
+    junction_forward_cm: float = 0.0
     # Room scan: rotate in steps and pause on each (sharper frames, time to detect).
     scan_step_deg: float = 30.0
     scan_pause: float = 0.6
@@ -410,8 +415,8 @@ class MissionController:
                 self._arrive_heading = sighting.heading
         # Close enough to the QR to trust a wall or a lost QR as "arrived"; a QR seen from afar
         # (e.g. beyond an obstacle in the corridor) is not.
-        near = self._qr_last_area >= 0.4 * self.p.node_close_area
-        close = sighting is not None and sighting.area >= self.p.node_close_area
+        near = self._qr_last_area >= 0.4 * self._close_area(self._arrive_target)
+        close = sighting is not None and sighting.area >= self._close_area(self._arrive_target)
         wall = nav.front_reading(obs.prox) >= self.p.arrive_front_stop
         lost = self.t - self._qr_last_seen > self.p.qr_lost_timeout
         timeout = self._in_state() > self.p.arrive_timeout
@@ -423,9 +428,15 @@ class MissionController:
         if lost:
             self._set_state(State.EXPLORING)
             return Command()
-        if sighting is not None:
-            return Command(*nav.steer_to(sighting.offset_x, self.np.cruise_speed, self.p.approach_gain))
+        # Keep driving along the corridor heading. Junction QRs sit beside the opening, not on the
+        # centre line, so steering towards them pulls the robot into the corner and makes it zig-zag.
         return Command(*nav.corridor_follow(obs.prox, self.np, self._heading_error()))
+
+    def _close_area(self, node: str | None) -> float:
+        if node in self.world.nodes and self.world.nodes[node].type == "junction" \
+                and self.p.junction_close_area is not None:
+            return self.p.junction_close_area
+        return self.p.node_close_area
 
     def _arrived(self, reason: str) -> None:
         assert self._arrive_target is not None
@@ -435,7 +446,11 @@ class MissionController:
         self.edge = None
         self._log("arrived", node=self.node, heading=self.heading, reason=reason)
         self.progress.arrive(self.node)
-        if self.world.nodes[self.node].type == "room" and self.p.room_backoff_cm > 0:
+        node_type = self.world.nodes[self.node].type
+        if node_type == "junction" and reason == "close" and self.p.junction_forward_cm > 0:
+            self._run(DriveTask(self.odom, self.p.junction_forward_cm, self.np),
+                      lambda: self._set_state(State.AT_NODE), State.ARRIVING)
+        elif node_type == "room" and self.p.room_backoff_cm > 0:
             self._run(DriveTask(self.odom, -self.p.room_backoff_cm, self.np),
                       lambda: self._set_state(State.AT_NODE), State.BACKING)
         else:
