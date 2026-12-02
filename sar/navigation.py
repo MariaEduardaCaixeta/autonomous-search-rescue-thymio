@@ -25,6 +25,10 @@ class NavParams:
     wall_target: int = 1500  # reading to keep when only one wall is visible
     wall_offset: int = 0  # left minus right reading when centred (the two sensors differ slightly)
     max_correction: int = 80
+    # Corridor entrances: the front-left/front-right sensors (1 and 3) see a corner before the
+    # robot hits it; steer away from it instead of treating it as an obstacle.
+    corner_gain: float = 0.02
+    corner_seen: int = 1000
     heading_gain: float = 2.0  # wheel-speed difference per degree away from the corridor heading
     # Obstacles.
     obstacle_threshold: int = 2500  # front (sensors 1-3) reading that means "something ahead"
@@ -94,7 +98,11 @@ def front_reading(prox: list[int]) -> int:
 
 
 def obstacle_ahead(prox: list[int], p: NavParams) -> bool:
-    return front_reading(prox) > p.obstacle_threshold
+    """Something in front: the centre sensor, or both front-diagonal sensors at once.
+
+    One diagonal sensor alone is usually a corridor corner, handled by steering in corridor_follow.
+    """
+    return prox[2] > p.obstacle_threshold or min(prox[1], prox[3]) > p.obstacle_threshold
 
 
 def front_clear(prox: list[int], p: NavParams) -> bool:
@@ -128,6 +136,8 @@ def corridor_follow(prox: list[int], p: NavParams, heading_error: float = 0.0) -
     else:
         err = 0.0
     correction = p.wall_gain * err - p.heading_gain * heading_error
+    if max(prox[1], prox[3]) > p.corner_seen:
+        correction += p.corner_gain * (prox[1] - prox[3])  # corner on the left -> turn right
     correction = clamp(correction, p.max_correction)
 
     speed = float(p.cruise_speed)

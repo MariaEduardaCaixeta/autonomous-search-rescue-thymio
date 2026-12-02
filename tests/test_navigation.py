@@ -83,6 +83,8 @@ def test_obstacle_helpers():
     p = NavParams()
     assert nav.obstacle_ahead([0, 0, 3000, 0, 0, 0, 0], p)
     assert not nav.obstacle_ahead([4000, 0, 0, 0, 4000, 0, 0], p)  # side walls are not obstacles
+    assert not nav.obstacle_ahead([2800, 3000, 0, 0, 0, 0, 0], p)  # a corner on one side is not
+    assert nav.obstacle_ahead([0, 3000, 1000, 3000, 0, 0, 0], p)  # both diagonals: something ahead
     assert nav.front_clear([0] * 7, p)
     assert nav.freer_side([3000, 3000, 0, 0, 0, 0, 0]) == 1  # obstacle on the left -> turn right
     assert nav.freer_side([0, 0, 0, 3000, 3000, 0, 0]) == -1
@@ -93,3 +95,11 @@ def test_params_from_config():
     p = NavParams.from_config(cfg)
     assert p.cruise_speed == 90
     assert p.wall_gain == 0.05
+
+
+def test_corridor_follow_steers_away_from_a_corner():
+    p = nav.NavParams()
+    left, right = nav.corridor_follow([0, 2500, 0, 0, 0, 0, 0], p)
+    assert left > right  # corner on the front-left -> turn right
+    left, right = nav.corridor_follow([0, 0, 0, 2500, 0, 0, 0], p)
+    assert left < right
