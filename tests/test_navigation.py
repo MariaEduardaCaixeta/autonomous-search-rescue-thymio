@@ -103,3 +103,17 @@ def test_corridor_follow_steers_away_from_a_corner():
     assert left > right  # corner on the front-left -> turn right
     left, right = nav.corridor_follow([0, 0, 0, 2500, 0, 0, 0], p)
     assert left < right
+
+
+def test_touching_a_corner_backs_off_instead_of_pushing():
+    from sar.config import load_config
+    from sar.controller import Observation, State
+    from sar.main import make_controller
+    from sar.perception import Perception
+
+    c = make_controller(load_config(), None)
+    c.state = State.EXPLORING
+    c.edge = ("S", "I1")
+    cmd = c.step(Observation(Perception(), [0, 0, 0, 1500, 4100, 0, 0], 0.1, estop=True))
+    assert cmd.left + cmd.right <= 0  # the robot's emergency stop would block forward motion
+    assert cmd.left < cmd.right  # corner on the right -> turn left while backing off

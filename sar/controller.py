@@ -257,7 +257,13 @@ class MissionController:
             State.TURNING: lambda o: Command(),
             State.BACKING: lambda o: Command(),
         }[self.state]
-        return handler(obs)
+        cmd = handler(obs)
+        if obs.estop and self.state in (State.EXPLORING, State.ARRIVING) and cmd.left + cmd.right > 0:
+            # Touching a wall or corner: the robot's emergency stop blocks forward motion, so
+            # pushing on would just jerk back and forth. Back off while turning away from it.
+            d = nav.freer_side(obs.prox)
+            cmd = Command(int(40 * d - 30), int(-40 * d - 30))
+        return cmd
 
     def step_again(self, obs: Observation) -> Command:
         """Run the new state's handler in the same tick (no time passes)."""
@@ -434,7 +440,10 @@ class MissionController:
         # wall, so steer gently towards it to end up in the middle of the room.
         is_room = self.world.nodes[self._arrive_target].type == "room"
         if sighting is not None and is_room and self.p.room_steer_gain > 0:
-            return Command(*nav.steer_to(sighting.offset_x, self.np.cruise_speed, self.p.room_steer_gain))
+            # The QR replaces the odometry heading; walls and corners still push the robot away.
+            left, right = nav.corridor_follow(obs.prox, self.np, 0.0)
+            turn = self.p.room_steer_gain * sighting.offset_x
+            return Command(int(left + turn), int(right - turn))
         return Command(*nav.corridor_follow(obs.prox, self.np, self._heading_error()))
 
     def _close_area(self, node: str | None) -> float:
