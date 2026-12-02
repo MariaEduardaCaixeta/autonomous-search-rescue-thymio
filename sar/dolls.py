@@ -281,9 +281,12 @@ class DollDetector:
                 c.accepted, c.reason = False, "duplicate"
         # A doll often splits into several blobs (e.g. coat and hair, with a cardboard-coloured
         # face in between). Grow each best box with nearby blobs of the same doll.
+        # Only blobs whose colours also match the doll are merged: a "far" blob (wall or floor that
+        # passed the pixel threshold) would otherwise blow the box up to most of the frame.
         for c in best.values():
             for o in candidates:
-                if o is not c and o.doll_index == c.doll_index and o.reason != "small" and _near(c.box, o.box):
+                if (o is not c and o.doll_index == c.doll_index and o.reason in ("", "duplicate")
+                        and _near(c.box, o.box)):
                     c.box = _union(c.box, o.box)
 
         kept: list[DollMatch] = []
