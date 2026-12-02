@@ -333,7 +333,7 @@ class MissionController:
             return Command()
         err = self._heading_error()
         left, right = nav.side_walls(obs.prox)
-        if min(left, right) > self.np.wall_seen and abs(left - right) < 200 and abs(err) < 15:
+        if min(left, right) > self.np.wall_seen and abs(left - right - self.np.wall_offset) < 200 and abs(err) < 15:
             # Centred between two walls: the corridor is straight ahead, trust it over odometry.
             self._heading_theta += 0.05 * err
             err = self._heading_error()

@@ -23,6 +23,7 @@ class NavParams:
     wall_gain: float = 0.03  # wheel-speed difference per IR unit of error
     wall_seen: int = 400  # side reading above which a wall is considered present
     wall_target: int = 1500  # reading to keep when only one wall is visible
+    wall_offset: int = 0  # left minus right reading when centred (the two sensors differ slightly)
     max_correction: int = 80
     heading_gain: float = 2.0  # wheel-speed difference per degree away from the corridor heading
     # Obstacles.
@@ -119,11 +120,11 @@ def corridor_follow(prox: list[int], p: NavParams, heading_error: float = 0.0) -
     """
     left, right = side_walls(prox)
     if left > p.wall_seen and right > p.wall_seen:
-        err = left - right
+        err = left - right - p.wall_offset
     elif left > p.wall_seen:
-        err = left - p.wall_target
+        err = left - (p.wall_target + p.wall_offset / 2)
     elif right > p.wall_seen:
-        err = p.wall_target - right
+        err = (p.wall_target - p.wall_offset / 2) - right
     else:
         err = 0.0
     correction = p.wall_gain * err - p.heading_gain * heading_error
