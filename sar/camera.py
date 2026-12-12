@@ -3,6 +3,11 @@
 cv2.VideoCapture buffers frames. If the control loop reads slower than the camera produces,
 it ends up reacting to the past. A background thread therefore reads continuously and keeps
 only the most recent frame; the loop always asks for that one.
+
+When the Continuity Camera pauses, the macOS backend keeps handing out the last image again and
+again. A real camera never produces two bit-identical frames (there is always sensor noise), so
+a repeated frame does not count as new: its arrival time stays that of the last real frame, and
+the mission sees the camera as paused.
 """
 from __future__ import annotations
 
@@ -22,6 +27,11 @@ def _open_capture(source: int | str) -> cv2.VideoCapture:
         backend = cv2.CAP_AVFOUNDATION if hasattr(cv2, "CAP_AVFOUNDATION") else cv2.CAP_ANY
         return cv2.VideoCapture(source, backend)
     return cv2.VideoCapture(source)
+
+
+def same_frame(a: np.ndarray | None, b: np.ndarray) -> bool:
+    """True if `b` repeats `a` (compared on a sparse grid of pixels, which is enough and cheap)."""
+    return a is not None and a.shape == b.shape and np.array_equal(a[::8, ::8], b[::8, ::8])
 
 
 class CameraSource:
@@ -61,10 +71,12 @@ class CameraSource:
                     break
                 time.sleep(0.01)
                 continue
+            repeated = not self._is_file and same_frame(self._frame, frame)
             with self._lock:
                 self._frame = frame
-                self._frame_time = time.monotonic()
-                self._frame_count += 1
+                if not repeated:
+                    self._frame_time = time.monotonic()
+                    self._frame_count += 1
             if self._file_period:
                 time.sleep(self._file_period)
 
