@@ -1,8 +1,7 @@
-"""Mission progress and end criterion, in both modes.
+"""Mission progress and end criterion.
 
-- Known victim count: the mission ends once N distinct victims have been signalled, or when no
-  reachable unvisited rooms remain (the report then says how many are missing).
-- Unknown victim count: the mission ends only when every reachable room has been scanned.
+The number of victims is not known in advance, so the mission ends only when every reachable
+room has been scanned.
 
 The state machine that drives the robot lives in sar/controller.py.
 """
@@ -26,7 +25,6 @@ class VictimRecord:
 @dataclass
 class MissionProgress:
     world: WorldMap
-    expected_victims: int | None = None  # None = "unknown count" mode
     clock: Callable[[], float] = time.monotonic  # the controller swaps in its own mission clock
     started_at: float | None = None
     visited_rooms: set[str] = field(default_factory=set)
@@ -58,29 +56,17 @@ class MissionProgress:
     def next_path(self, current: str) -> list[str] | None:
         return self.world.nearest_unvisited_room(current, self.visited_rooms)
 
-    def _expected_found(self) -> bool:
-        return self.expected_victims is not None and len(self.victims) >= self.expected_victims
-
     def is_complete(self, current: str) -> bool:
-        return self._expected_found() or self.next_path(current) is None
+        return self.next_path(current) is None
 
     def end_reason(self, current: str) -> str:
-        if self._expected_found():
-            return "all_expected_victims_found"
         if self.next_path(current) is None:
             return "all_reachable_rooms_visited"
         return "not_finished"
 
     def summary(self, current: str) -> dict:
-        missing = (
-            max(self.expected_victims - len(self.victims), 0)
-            if self.expected_victims is not None else None
-        )
         return {
-            "mode": "known_count" if self.expected_victims is not None else "unknown_count",
-            "expected_victims": self.expected_victims,
             "victims_found": len(self.victims),
-            "victims_missing": missing,
             "victims": [vars(v) for v in sorted(self.victims.values(), key=lambda v: v.t)],
             "rooms_visited": sorted(self.visited_rooms),
             "rooms_total": len(self.world.rooms),

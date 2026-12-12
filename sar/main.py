@@ -1,10 +1,9 @@
 """Run a full search and rescue mission (M3), on the Thymio or in the simulator.
 
-    python -m sar.main                         # real robot, unknown number of victims
-    python -m sar.main --victims 2             # known number: stop as soon as 2 are found
+    python -m sar.main                         # real robot: scan every room
     python -m sar.main --truth red_suit:B,silver_robot:C   # score the run in the report
     python -m sar.main --sim                   # simulator (scenarios/sim_example.yaml)
-    python -m sar.main --sim --scenario scenarios/blocked.yaml --victims 3
+    python -m sar.main --sim --scenario scenarios/blocked.yaml
 
 Real runs need Thymio Suite open, the dongle plugged in, the iPhone camera and a doll gallery
 (python -m tools.register_dolls). A window shows the camera with detections and the current
@@ -37,12 +36,12 @@ def parse_truth(text: str | None) -> dict | None:
     return {"victims": victims}
 
 
-def make_controller(cfg: dict, expected: int | None) -> MissionController:
+def make_controller(cfg: dict) -> MissionController:
     world = WorldMap.load(resolve(cfg["map"]))
     nav_params = NavParams.from_config(cfg)
     return MissionController(
         world,
-        MissionProgress(world, expected_victims=expected),
+        MissionProgress(world),
         Odometry(nav_params),
         nav_params,
         MissionParams.from_config(cfg),
@@ -56,7 +55,7 @@ def run_sim(cfg: dict, args) -> tuple[MissionController, dict | None]:
 
     with open(resolve(args.scenario), encoding="utf-8") as f:
         scenario = yaml.safe_load(f) or {}
-    controller = make_controller(cfg, args.victims)
+    controller = make_controller(cfg)
     victims = [
         SimVictim(i, v["room"], float(v["angle"]), v.get("name", f"victim{i}"))
         for i, v in enumerate(scenario.get("victims", []))
@@ -83,7 +82,7 @@ def run_real(cfg: dict, args) -> tuple[MissionController, dict | None]:
     from .perception import Detector, draw
     from .robot import ThymioRobot
 
-    controller = make_controller(cfg, args.victims)
+    controller = make_controller(cfg)
     detector = Detector.from_config(cfg)
     robot = ThymioRobot(emergency_threshold=cfg["robot"]["emergency_stop_threshold"])
     source = args.source if args.source is not None else cfg["camera"]["source"]
@@ -137,8 +136,6 @@ def run_real(cfg: dict, args) -> tuple[MissionController, dict | None]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--victims", type=int, default=None,
-                        help="known number of victims (omit for the unknown-count mode)")
     parser.add_argument("--sim", action="store_true", help="run in the simulator")
     parser.add_argument("--scenario", default="scenarios/sim_example.yaml", help="simulator scenario")
     parser.add_argument("--truth", default=None, help="ground truth for scoring, e.g. red_suit:B,silver_robot:C")

@@ -111,7 +111,7 @@ def test_touching_a_corner_backs_off_instead_of_pushing():
     from sar.main import make_controller
     from sar.perception import Perception
 
-    c = make_controller(load_config(), None)
+    c = make_controller(load_config())
     c.state = State.EXPLORING
     c.edge = ("S", "I1")
     cmd = c.step(Observation(Perception(), [0, 0, 0, 1500, 4100, 0, 0], 0.1, estop=True))

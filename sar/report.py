@@ -46,12 +46,7 @@ def build_report(controller: MissionController, ground_truth: dict | None = None
             "precision": round(len(correct) / len(found), 3) if found else None,
             "recall": round(len(correct) / len(truth), 3) if truth else None,
         }
-        expected = progress.expected_victims
-        if expected is not None:
-            right_end = summary["end_reason"] == "all_expected_victims_found" and len(correct) >= expected
-        else:
-            right_end = summary["end_reason"] == "all_reachable_rooms_visited"
-        metrics["end_declared_correctly"] = right_end
+        metrics["end_declared_correctly"] = summary["end_reason"] == "all_reachable_rooms_visited"
     report = {
         "summary": summary,
         "metrics": metrics,
@@ -74,15 +69,11 @@ def _fmt_victims(summary: dict) -> str:
 def to_markdown(report: dict) -> str:
     s = report["summary"]
     m = report["metrics"]
-    mode = (f"known count ({s['expected_victims']} victims)" if s["mode"] == "known_count"
-            else "unknown count (scan every room)")
     out = [
         "# Mission report",
         "",
-        f"- **Mode:** {mode}",
         f"- **End:** `{s['end_reason']}`" + (f" at {s['elapsed_s']:.1f} s" if s.get("elapsed_s") is not None else ""),
-        f"- **Victims found:** {s['victims_found']}"
-        + (f" (missing: {s['victims_missing']})" if s.get("victims_missing") else ""),
+        f"- **Victims found:** {s['victims_found']}",
         f"- **Rooms visited:** {', '.join(s['rooms_visited']) or 'none'} ({len(s['rooms_visited'])}/{s['rooms_total']})",
         f"- **Route:** {' → '.join(s['route'])}",
         f"- **Distance:** {m['distance_cm'] / 100:.2f} m (odometry)",

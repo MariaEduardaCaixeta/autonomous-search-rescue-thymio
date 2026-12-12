@@ -12,7 +12,7 @@ manoeuvres between them):
                                                                 turn back, replan)     ▼
                                                                      APPROACHING ▶ SIGNALLING ▶ BACKING
                                                                                          (back to SCANNING)
-    Mission complete (all expected victims, or no reachable unvisited room) ──▶ DONE
+    Mission complete (every reachable room scanned) ──▶ DONE
 
 Priorities (proposal, Listing 1): obstacle avoidance first, then victims, then navigation.
 The on-robot Aseba emergency stop sits underneath all of this.
@@ -185,8 +185,7 @@ class MissionController:
         # Lost.
         self._lost_start_theta = 0.0
 
-        self._log("mission_start", node=self.node, heading=self.heading,
-                  expected_victims=progress.expected_victims)
+        self._log("mission_start", node=self.node, heading=self.heading)
 
     # ------------------------------------------------------------------ helpers
 
@@ -588,9 +587,6 @@ class MissionController:
         self._target = None
 
         def resume() -> None:
-            if self.progress.is_complete(self.node):
-                self._finish(self.progress.end_reason(self.node))
-                return
             self._scan_pause_until = self.t + self.p.scan_pause
             self._seen_streak.clear()
             self._set_state(State.SCANNING)

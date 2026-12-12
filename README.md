@@ -55,8 +55,8 @@ Key ideas:
 - **Sound runs on the robot.** An Aseba program loaded at connect time handles a `victim`
   event (blink + beep) and an emergency stop that zeroes forward motion if a front IR sensor
   gets too close, without waiting for the PC.
-- **Two mission modes:** with a known victim count (`--victims N`) the mission ends as soon
-  as all victims are found; with an unknown count it ends after every reachable room is scanned.
+- **The number of victims is unknown:** the mission ends only after every reachable room has
+  been scanned, so no victim is missed because the robot stopped early.
 - **Turns aim at absolute angles.** The controller remembers the odometry angle of the current
   heading, so the error of each turn does not add up. Corridor walls re-anchor it while driving,
   and after each 360° room scan the robot re-centres the room's QR code to remove the drift.
@@ -91,7 +91,7 @@ python -m tools.robot_check                # connect, read IR, signal a victim, 
 python -m tools.nav_check ir|turn|drive|follow   # M2 calibration (see below)
 python -m tools.record [--robot]           # record video (+ IR, keyboard driving) for offline tests
 python -m sar.main --sim                   # full mission in the simulator
-python -m sar.main [--victims N]           # full mission on the Thymio
+python -m sar.main                         # full mission on the Thymio
 pytest                                     # unit + simulated mission tests (no hardware needed)
 ```
 
@@ -103,17 +103,16 @@ North).
 ## Running a mission
 
 ```bash
-python -m sar.main                                  # unknown number of victims: scan every room
-python -m sar.main --victims 2                      # known number: stop as soon as 2 are found
+python -m sar.main                                  # scan every room for victims
 python -m sar.main --truth red_suit:B,silver_robot:C --record runs/run1.mp4
 ```
 
 Place the robot on the start node facing `start_heading` (see `maps/arena.yaml`). A window shows
 the camera with detections, the state, the current node and the victims found; press `q` or
 `Esc` to abort (the robot stops). At the end, `runs/<timestamp>/report.md` and `report.json`
-hold the mode, end reason, victims with room and time, route, distance, collisions (emergency
+hold the end reason, victims with room and time, route, distance, collisions (emergency
 stops), time per state and, with `--truth`, precision/recall of the recognition and whether the
-end was declared at the right moment. Run the same placement in both modes to compare times.
+end was declared at the right moment.
 
 ## Calibration (M2)
 
@@ -133,12 +132,12 @@ The simulator tolerates turns about 7% off; the real robot benefits from better.
 
 ## Simulator
 
-`python -m sar.main --sim [--scenario scenarios/sim_example.yaml] [--victims N]` runs the real
+`python -m sar.main --sim [--scenario scenarios/sim_example.yaml]` runs the real
 controller against `sar/sim.py`: corridors with walls, junctions, rooms with a door, victims at
 given angles, optional blocked corridors and miscalibrated turns. It synthesises the IR readings
 and the QR/victim sightings the camera would give. It is not physics; it is there to test the
-planning, the state machine and the end criterion. `tests/test_sim_mission.py` runs missions in
-both modes, with a blocked corridor, with a detour through a loop and with bad turn calibration.
+planning, the state machine and the end criterion. `tests/test_sim_mission.py` runs full missions,
+with a blocked corridor, with a detour through a loop and with bad turn calibration.
 
 ## Status
 
@@ -146,4 +145,4 @@ both modes, with a blocked corridor, with a detour through a loop and with bad t
 | --- | --- | --- |
 | M1 Perception | camera, QR and doll detection, Thymio link, markers | done, doll detector tested on real photos; QR reading in motion still to measure |
 | M2 Navigation | odometry turns, corridor following, avoidance, blocked corridors, state machine | done and tested in the simulator; needs calibration on the arena |
-| M3 Mission | room scan, victim approach and signal, both modes, report and metrics | done and tested in the simulator; needs runs on the arena |
+| M3 Mission | room scan, victim approach and signal, report and metrics | done and tested in the simulator; needs runs on the arena |

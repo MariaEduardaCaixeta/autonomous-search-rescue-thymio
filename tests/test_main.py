@@ -12,7 +12,7 @@ def test_parse_truth():
 
 
 def test_sim_entry_point_with_example_scenario():
-    args = SimpleNamespace(scenario="scenarios/sim_example.yaml", victims=None, max_time=900.0)
+    args = SimpleNamespace(scenario="scenarios/sim_example.yaml", max_time=900.0)
     controller, truth = run_sim(load_config(), args)
     report = build_report(controller, truth)
     assert report["summary"]["end_reason"] == "all_reachable_rooms_visited"

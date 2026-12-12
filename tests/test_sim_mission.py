@@ -21,11 +21,11 @@ VICTIMS = [
 ]
 
 
-def simulate(map_path=ARENA, victims=VICTIMS, expected=None, obstacles=(), turn_scale=1.0, max_time=900):
+def simulate(map_path=ARENA, victims=VICTIMS, obstacles=(), turn_scale=1.0, max_time=900):
     arena = SimArena(WorldMap.load(map_path), victims=list(victims),
                      obstacles={frozenset(o) for o in obstacles}, turn_scale=turn_scale)
     world = WorldMap.load(map_path)
-    c = MissionController(world, MissionProgress(world, expected_victims=expected), Odometry())
+    c = MissionController(world, MissionProgress(world), Odometry())
     asyncio.run(run_mission(SimRobot(arena), arena.perceive, c, simulated=True, max_time=max_time))
     return c, arena
 
@@ -34,7 +34,7 @@ def found(c):
     return {v.name: v.node for v in c.progress.victims.values()}
 
 
-def test_unknown_count_scans_every_room_and_finds_all_victims():
+def test_mission_scans_every_room_and_finds_all_victims():
     c, arena = simulate()
     assert c.end_reason == "all_reachable_rooms_visited"
     assert c.progress.visited_rooms == {"A", "B", "C", "D"}
@@ -42,19 +42,6 @@ def test_unknown_count_scans_every_room_and_finds_all_victims():
     # Every beep happened in front of the right victim, once per victim.
     assert sorted(s["victim_id"] for s in arena.signals) == [0, 1, 2]
     assert c.collisions == 0
-
-
-def test_known_count_stops_as_soon_as_all_are_found():
-    c, _ = simulate(expected=2, victims=VICTIMS[:2])
-    assert c.end_reason == "all_expected_victims_found"
-    assert found(c) == {"red_suit": "B", "silver_robot": "C"}
-    assert "D" not in c.progress.visited_rooms  # D is never visited
-
-
-def test_known_count_reports_missing_victims_when_rooms_run_out():
-    c, _ = simulate(expected=4)
-    assert c.end_reason == "all_reachable_rooms_visited"
-    assert c.progress.summary(c.node)["victims_missing"] == 1
 
 
 def test_blocked_corridor_is_removed_and_mission_ends_cleanly():

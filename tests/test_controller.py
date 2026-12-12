@@ -100,16 +100,3 @@ def test_emergency_stops_are_counted(ctl):
     tick(ctl, estop=False)
     tick(ctl, estop=True)
     assert ctl.collisions == 2
-
-
-def test_known_count_finishes_right_after_last_victim():
-    world = WorldMap.load(ROOT / "maps" / "arena.yaml")
-    c = MissionController(world, MissionProgress(world, expected_victims=1), Odometry())
-    c.node, c.heading = "A", "N"
-    c._start_scan()
-    for _ in range(300):
-        tick(c, Perception(victims=[victim(3, area=0.05)]), prox=[0] * 7)
-        if c.done:
-            break
-    assert c.done
-    assert c.end_reason == "all_expected_victims_found"
