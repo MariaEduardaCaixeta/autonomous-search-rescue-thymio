@@ -4,7 +4,7 @@ camera:
   # Continuity Camera (Mac): webcam index. Try 0, 1, 2 with `python -m tools.perception_demo --list`.
   # Wi-Fi webcam app: use a URL instead, e.g. "http://192.168.1.20:4747/video".
   # Recorded video for offline tests: a file path, e.g. "recordings/corridor.mp4".
-  source: 2  # iPhone via Continuity Camera on Maria's MacBook Pro
+  source: 1  # iPhone via Continuity Camera on Maria's MacBook Pro
   width: 1280
   height: 720
 
@@ -29,8 +29,8 @@ perception:
 
 robot:
   # Speeds in Thymio units (-500 to 500; 500 is roughly 20 cm/s).
-  cruise_speed: 120
-  turn_speed: 100
+  cruise_speed: 90
+  turn_speed: 50
   # prox.horizontal reading (0 to ~4500) above which the on-robot Aseba program blocks forward motion.
   emergency_stop_threshold: 4000
 
@@ -39,15 +39,16 @@ map: maps/arena_small.yaml  # one junction, three rooms; maps/arena.yaml is the 
 # M2: low-level motion (sar/navigation.py). Calibrate with `python -m tools.nav_check`.
 navigation:
   # Odometry: Thymio speed units -> cm/s and distance between the wheels.
-  speed_to_cms: 0.04
-  wheel_base_cm: 9.4
+  speed_to_cms: 0.036
+  wheel_base_cm: 9.56
   turn_tolerance_deg: 3.0
   # Corridor following: P control on the diagonal front IR sensors (0 and 4).
   wall_gain: 0.03
   wall_seen: 400
-  wall_target: 1500
+  wall_target: 1400
   max_correction: 80
   heading_gain: 2.0
+  wall_offset: 240
   # Obstacles: front sensors above obstacle_threshold = something ahead; below front_clear = free.
   obstacle_threshold: 2500
   front_clear: 1200
@@ -56,18 +57,21 @@ navigation:
 # M2/M3: mission behaviour (sar/controller.py).
 mission:
   period: 0.1  # control loop period (s)
-  node_close_area: 0.04  # QR this big = arrived at the node
+  node_close_area: 0.11  # QR this big = arrived at the node
   arrive_front_stop: 2500
-  arrive_timeout: 15.0
-  room_backoff_cm: 8.0
-  scan_step_deg: 30.0
+  arrive_timeout: 40.0
+  room_backoff_cm: 0.0
+  scan_step_deg: 45.0
   scan_pause: 0.6
-  scan_turn_speed: 60
+  scan_turn_speed: 50
   victim_confirm_frames: 2
   approach_speed: 70
+  approach_timeout: 25.0
   approach_gain: 60.0
   approach_front_stop: 2000
   signal_time: 2.0
   edge_timeout: 40.0
   blocked_timeout: 8.0
   max_avoid_attempts: 3
+  junction_close_area: 0.025
+  junction_forward_cm: 34.0
