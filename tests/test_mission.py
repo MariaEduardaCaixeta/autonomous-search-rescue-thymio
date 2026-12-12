@@ -21,10 +21,10 @@ def test_mission_ends_only_after_all_rooms(world):
     m = MissionProgress(world)
     m.register_victim(100, "A")
     m.register_victim(101, "B")
-    for room in ["A", "B", "C"]:
+    for room in ["A", "B"]:
         m.room_scanned(room)
-    assert not m.is_complete("C")
-    m.room_scanned("D")
-    assert m.is_complete("D")
-    assert m.summary("D")["end_reason"] == "all_reachable_rooms_visited"
+    assert not m.is_complete("B")
+    m.room_scanned("C")
+    assert m.is_complete("C")
+    assert m.summary("C")["end_reason"] == "all_reachable_rooms_visited"
 

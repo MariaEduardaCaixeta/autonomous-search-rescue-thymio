@@ -1,19 +1,18 @@
-# Example map based on Figure 2 of the proposal. Replace with the real arena layout.
+# The arena: one junction and three rooms (fits the proposal's "three to four rooms").
 #
-# Each node lists its exits by absolute direction (N, E, S, W). The arena uses right angles only.
+# Each node lists its exits by absolute direction (N, E, S, W); the arena uses right angles only.
 # Each node's QR codes contain "NODE:HEADING", where HEADING is the direction the robot is facing
 # when it reads the code. E.g. QR "I1:E" is seen by a robot arriving at I1 while moving East.
+# Edges must be symmetric: if I1 has E: C, then C must have W: I1 (validated on load).
 #
-# Edges must be symmetric: if I1 has E: I2, then I2 must have W: I1 (validated on load).
+# Built with 20 cm wide corridors 30 cm long, a 40 x 40 cm junction and 50 x 50 cm rooms.
 
 start: S
 start_heading: E
 
 nodes:
   S:  {type: start,    exits: {E: I1}}
-  I1: {type: junction, exits: {W: S, N: A, S: B, E: I2}}
-  I2: {type: junction, exits: {W: I1, N: C, S: D}}
+  I1: {type: junction, exits: {W: S, N: A, S: B, E: C}}
   A:  {type: room,     exits: {S: I1}}
   B:  {type: room,     exits: {N: I1}}
-  C:  {type: room,     exits: {S: I2}}
-  D:  {type: room,     exits: {N: I2}}
+  C:  {type: room,     exits: {W: I1}}

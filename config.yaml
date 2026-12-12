@@ -28,7 +28,7 @@ robot:
   # prox.horizontal reading (0 to ~4500) above which the on-robot Aseba program blocks forward motion.
   emergency_stop_threshold: 4000
 
-map: maps/arena_small.yaml  # one junction, three rooms; maps/arena.yaml is the larger two-junction layout
+map: maps/arena.yaml  # one junction, three rooms
 
 # M2: low-level motion (sar/navigation.py). Calibrate with `python -m tools.nav_check`.
 navigation:

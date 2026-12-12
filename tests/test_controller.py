@@ -71,8 +71,8 @@ def test_qr_of_next_node_leads_to_arrival_and_turn(ctl):
 
 def test_unexpected_qr_relocalises(ctl):
     tick(ctl), tick(ctl)
-    tick(ctl, Perception(nodes=[qr("I2", "E", 0.05)]))  # expected I1, saw I2
-    assert ctl.node == "I2"
+    tick(ctl, Perception(nodes=[qr("C", "E", 0.05)]))  # expected I1, saw C
+    assert ctl.node == "C"
     assert any(e.kind == "relocalised" for e in ctl.events)
 
 

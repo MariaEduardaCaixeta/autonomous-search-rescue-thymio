@@ -9,27 +9,29 @@ def world() -> WorldMap:
     return WorldMap.load(ROOT / "maps" / "arena.yaml")
 
 
-def test_example_map_loads(world):
+def test_arena_map_loads(world):
     assert world.start == "S"
-    assert sorted(world.rooms) == ["A", "B", "C", "D"]
+    assert sorted(world.rooms) == ["A", "B", "C"]
 
 
 def test_shortest_path(world):
-    assert world.shortest_path("S", "D") == ["S", "I1", "I2", "D"]
+    assert world.shortest_path("S", "C") == ["S", "I1", "C"]
+    assert world.shortest_path("A", "B") == ["A", "I1", "B"]
     assert world.shortest_path("A", "A") == ["A"]
 
 
 def test_nearest_unvisited_room_breaks_ties_alphabetically(world):
     assert world.nearest_unvisited_room("S", set()) == ["S", "I1", "A"]
     assert world.nearest_unvisited_room("A", {"A"}) == ["A", "I1", "B"]
-    assert world.nearest_unvisited_room("B", {"A", "B"}) == ["B", "I1", "I2", "C"]
-    assert world.nearest_unvisited_room("C", {"A", "B", "C", "D"}) is None
+    assert world.nearest_unvisited_room("B", {"A", "B"}) == ["B", "I1", "C"]
+    assert world.nearest_unvisited_room("C", {"A", "B", "C"}) is None
 
 
 def test_blocked_corridor_replans(world):
-    world.block_edge("I1", "I2")
-    assert world.shortest_path("S", "C") is None
-    assert world.nearest_unvisited_room("S", {"A", "B"}) is None
+    world.block_edge("I1", "A")
+    assert world.shortest_path("S", "A") is None
+    assert world.nearest_unvisited_room("S", set()) == ["S", "I1", "B"]
+    assert world.nearest_unvisited_room("S", {"B", "C"}) is None
 
 
 def test_direction_to(world):

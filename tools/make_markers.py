@@ -10,7 +10,7 @@ Print it at 100% / "actual size", never "fit to page".
 
 Usage:
     python -m tools.make_markers
-    python -m tools.make_markers --map maps/arena.yaml --out markers_out --size-cm 8
+    python -m tools.make_markers --out markers_out --size-cm 8
 """
 from __future__ import annotations
 
