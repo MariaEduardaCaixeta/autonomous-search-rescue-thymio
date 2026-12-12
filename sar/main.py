@@ -55,6 +55,9 @@ def run_sim(cfg: dict, args) -> tuple[MissionController, dict | None]:
 
     with open(resolve(args.scenario), encoding="utf-8") as f:
         scenario = yaml.safe_load(f) or {}
+    # The simulator models a junction as a point, so the drive to the centre of a real 40 cm
+    # junction would take the simulated robot into the next corridor's wall.
+    cfg = {**cfg, "mission": {**cfg.get("mission", {}), "junction_forward_cm": 0}}
     controller = make_controller(cfg)
     victims = [
         SimVictim(i, v["room"], float(v["angle"]), v.get("name", f"victim{i}"))
@@ -90,9 +93,13 @@ def run_real(cfg: dict, args) -> tuple[MissionController, dict | None]:
     writer = None
     latest = {}
 
+    stale_after = cfg["camera"].get("stale_after", 0.5)
+
     def perceive():
-        frame, _ = cam.read()
+        frame, t = cam.read()
         latest["frame"] = frame
+        if time.monotonic() - t > stale_after:
+            return None  # camera paused: the runner stops the robot until frames come back
         return detector.detect(frame)
 
     def on_tick(tick: Tick) -> bool:

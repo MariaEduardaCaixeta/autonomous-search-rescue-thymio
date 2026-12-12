@@ -96,3 +96,26 @@ def test_report_scores_against_ground_truth(tmp_path):
     assert "| 1 | red_suit | B |" in md
     run_dir = write_report(report, tmp_path)
     assert (run_dir / "report.json").exists() and (run_dir / "report.md").exists()
+
+
+def test_robot_waits_while_the_camera_is_paused():
+    arena = SimArena(WorldMap.load(ARENA), victims=list(VICTIMS))
+    world = WorldMap.load(ARENA)
+    c = MissionController(world, MissionProgress(world), Odometry())
+    robot = SimRobot(arena)
+    ticks = {"n": 0}
+    paused_speeds = []
+
+    def perceive():
+        ticks["n"] += 1
+        if 301 <= ticks["n"] < 400:  # a 10 s camera pause in the middle of the mission
+            paused_speeds.append(robot.wheel_speeds())  # set on the previous (paused) tick
+            return None
+        return arena.perceive()
+
+    asyncio.run(run_mission(robot, perceive, c, simulated=True, max_time=900))
+    assert c.end_reason == "all_reachable_rooms_visited"
+    assert found(c) == {"red_suit": "B", "silver_robot": "C", "yellow_coat": "C"}
+    kinds = [e.kind for e in c.events]
+    assert kinds.count("camera_paused") == 1 and kinds.count("camera_resumed") == 1
+    assert all(speeds == (0, 0) for speeds in paused_speeds[1:])
