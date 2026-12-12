@@ -50,8 +50,7 @@ Key ideas:
 - **Victims are toy figures, recognised without a trained model.** Each doll and the arena
   background are learned as colour histograms; every pixel gets P(doll | colour) against the
   background and the other dolls (histogram back-projection), and blobs are verified against the
-  doll's histogram. Register the dolls in the arena lighting. ArUco victims remain available with
-  `perception.victims: aruco`.
+  doll's histogram. Register the dolls in the arena lighting.
 - **Sound runs on the robot.** An Aseba program loaded at connect time handles a `victim`
   event (blink + beep) and an emergency stop that zeroes forward motion if a front IR sensor
   gets too close, without waiting for the PC.

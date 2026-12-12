@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from sar.perception import Detector, parse_node_qr
-from tools.make_markers import aruco_image, qr_image
+from tools.make_markers import qr_image
 
 
 def place(canvas: np.ndarray, img: np.ndarray, x: int, y: int, size: int) -> None:
@@ -20,7 +20,7 @@ def scene(*items: tuple[np.ndarray, int, int, int]) -> np.ndarray:
 
 @pytest.fixture(scope="module")
 def detector() -> Detector:
-    return Detector(node_aruco_ids=(0, 49))
+    return Detector()
 
 
 @pytest.mark.parametrize(
@@ -31,26 +31,18 @@ def test_parse_node_qr(text, expected):
     assert parse_node_qr(text) == expected
 
 
-def test_detects_multiple_victims_with_geometry(detector):
+def test_detects_multiple_qr_with_geometry(detector):
     frame = scene(
-        (aruco_image(100, "DICT_4X4_250"), 100, 200, 200),   # left
-        (aruco_image(105, "DICT_4X4_250"), 900, 200, 300),   # right, bigger
+        (qr_image("A:N"), 60, 200, 300),     # left
+        (qr_image("B:S"), 820, 150, 400),    # right, bigger
     )
-    p = detector.detect(frame, qr=False)
-    ids = sorted(v.victim_id for v in p.victims)
-    assert ids == [100, 105]
-    left = next(v for v in p.victims if v.victim_id == 100)
-    right = next(v for v in p.victims if v.victim_id == 105)
+    p = detector.detect(frame)
+    left = next(n for n in p.nodes if n.node == "A")
+    right = next(n for n in p.nodes if n.node == "B")
     assert left.offset_x < 0 < right.offset_x
-    assert p.closest_victim().victim_id == 105
-    assert right.area == pytest.approx(300 * 300 / (1280 * 720), rel=0.1)
-
-
-def test_aruco_outside_victim_range_is_not_a_victim(detector):
-    frame = scene((aruco_image(7, "DICT_4X4_250"), 500, 200, 250))
-    p = detector.detect(frame, qr=False)
-    assert p.victims == []
-    assert [n.node for n in p.nodes] == ["7"]  # plan B: node as ArUco
+    assert p.closest_node().node == "B"
+    # The area grows with the square of the size (the generated image includes a white border).
+    assert right.area / left.area == pytest.approx((400 / 300) ** 2, rel=0.1)
 
 
 def test_reads_node_qr_with_heading(detector):
@@ -58,13 +50,3 @@ def test_reads_node_qr_with_heading(detector):
     p = detector.detect(frame)
     assert len(p.nodes) == 1
     assert (p.nodes[0].node, p.nodes[0].heading) == ("I1", "E")
-
-
-def test_qr_and_victim_in_same_frame(detector):
-    frame = scene(
-        (qr_image("C:N"), 80, 150, 400),
-        (aruco_image(110, "DICT_4X4_250"), 800, 200, 300),
-    )
-    p = detector.detect(frame)
-    assert [(n.node, n.heading) for n in p.nodes] == [("C", "N")]
-    assert [v.victim_id for v in p.victims] == [110]

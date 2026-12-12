@@ -1,16 +1,16 @@
-"""Generate printable PNGs for the node QR codes and the victim ArUco markers.
+"""Generate printable PNGs for the node QR codes.
 
 For every node, one QR code per incoming corridor is generated, containing "NODE:HEADING",
 where HEADING is the direction the robot faces when it arrives through that corridor.
 Stick each one on the wall the robot faces when arriving from that corridor.
 
-Besides one PNG per marker, an A4 PDF (markers.pdf) is written with every marker at the same
+Besides one PNG per code, an A4 PDF (markers.pdf) is written with every code at the same
 physical size, a cut line around each one and a 5 cm scale bar to check the print scale.
 Print it at 100% / "actual size", never "fit to page".
 
 Usage:
-    python -m tools.make_markers --victims 6
-    python -m tools.make_markers --map maps/arena.yaml --out markers_out --victims 4 --size-cm 8
+    python -m tools.make_markers
+    python -m tools.make_markers --map maps/arena.yaml --out markers_out --size-cm 8
 """
 from __future__ import annotations
 
@@ -41,11 +41,6 @@ def node_qr_texts(world: WorldMap) -> list[str]:
 def qr_image(text: str) -> np.ndarray:
     small = cv2.QRCodeEncoder.create().encode(text)
     return cv2.resize(small, (MARKER_PX, MARKER_PX), interpolation=cv2.INTER_NEAREST)
-
-
-def aruco_image(marker_id: int, dictionary_name: str) -> np.ndarray:
-    dictionary = cv2.aruco.getPredefinedDictionary(getattr(cv2.aruco, dictionary_name))
-    return cv2.aruco.generateImageMarker(dictionary, marker_id, MARKER_PX)
 
 
 def with_label(img: np.ndarray, label: str) -> np.ndarray:
@@ -130,15 +125,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--map", default=cfg["map"])
     parser.add_argument("--out", default="markers_out")
-    default_victims = 0 if cfg["perception"].get("victims") == "dolls" else 6
-    parser.add_argument("--victims", type=int, default=default_victims,
-                        help="number of ArUco victim markers (default 0 when victims are dolls)")
     parser.add_argument("--size-cm", type=float, default=7.5, help="printed marker side in cm")
     args = parser.parse_args()
 
     out = resolve(args.out)
     (out / "nodes").mkdir(parents=True, exist_ok=True)
-    (out / "victims").mkdir(parents=True, exist_ok=True)
 
     world = WorldMap.load(resolve(args.map))
     pdf_items: list[tuple[np.ndarray, str, str]] = []
@@ -150,17 +141,8 @@ def main() -> None:
         pdf_items.append((img, f"Node {node}  ({text})",
                           f"At {node}, on the wall seen when arriving heading {heading}"))
 
-    p = cfg["perception"]
-    first_id, last_id = p["victim_ids"]
-    ids = list(range(first_id, min(first_id + args.victims, last_id + 1)))
-    for i in ids:
-        path = out / "victims" / f"victim_{i}.png"
-        img = aruco_image(i, p["aruco_dictionary"])
-        cv2.imwrite(str(path), with_label(img, f"victim {i}"))
-        pdf_items.append((img, f"Victim {i}", f"ArUco {p['aruco_dictionary']}, ID {i}"))
-
     pages = write_pdf(pdf_items, out / "markers.pdf", args.size_cm)
-    print(f"{len(node_qr_texts(world))} node QR codes and {len(ids)} victim markers written to {out}")
+    print(f"{len(node_qr_texts(world))} node QR codes written to {out}")
     print(f"Printable PDF: {out / 'markers.pdf'} ({pages} A4 pages, print at 100% / actual size)")
 
 

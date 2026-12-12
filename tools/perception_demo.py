@@ -6,7 +6,7 @@ Usage:
     python -m tools.perception_demo --source 1
     python -m tools.perception_demo --source recordings/corridor.mp4
 
-Keys: q quits, s saves a screenshot, r toggles QR detection (to compare FPS with ArUco only).
+Keys: q quits, s saves a screenshot, r toggles QR detection (to compare FPS without it).
 """
 from __future__ import annotations
 
