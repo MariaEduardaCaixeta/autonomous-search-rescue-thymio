@@ -52,7 +52,7 @@ def test_blocked_corridor_is_removed_and_mission_ends_cleanly():
     assert c.end_reason == "all_reachable_rooms_visited"
 
 
-@pytest.mark.parametrize("turn_scale", [0.93, 1.07])
+@pytest.mark.parametrize("turn_scale", [0.93, 1.07, 1.15])
 def test_survives_miscalibrated_turns(turn_scale):
     c, _ = simulate(turn_scale=turn_scale)
     assert c.end_reason == "all_reachable_rooms_visited"

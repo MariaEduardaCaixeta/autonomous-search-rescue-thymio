@@ -87,8 +87,8 @@ class MissionParams:
     # After a room scan, turn to centre the room's QR again (removes the scan's turning drift).
     align_gain: float = 80.0
     align_tolerance: float = 0.05  # |offset_x| considered centred
-    align_sweep_deg: float = 50.0
-    align_timeout: float = 12.0
+    align_sweep_deg: float = 120.0  # search this far each side of the expected heading
+    align_timeout: float = 45.0
 
     @classmethod
     def from_config(cls, cfg: dict) -> "MissionParams":
@@ -516,7 +516,10 @@ class MissionController:
     # ------------------------------------------------------------------ re-align on the room QR
 
     def _start_align(self) -> None:
-        self._align_sweep = 0  # 0: look around the expected angle, 1: sweep left, 2: sweep right
+        # Search for the room's QR by turning slowly and looking at every frame: first
+        # counter-clockwise (in-place turns tend to overshoot clockwise), then clockwise.
+        self._align_dir = -1
+        self._align_start_theta = self.odom.theta
         self._set_state(State.ALIGNING)
 
     def _aligning(self, obs: Observation) -> Command:
@@ -531,21 +534,16 @@ class MissionController:
             s = nav.clamp(self.p.align_gain * qr.offset_x, self.p.scan_turn_speed)
             s = s if abs(s) >= 25 else (25 if s > 0 else -25)
             return Command(int(s), int(-s))
-        if self._in_state() > self.p.align_timeout or self._align_sweep >= 3:
+        swept = self.odom.theta - self._align_start_theta
+        if self._align_dir < 0 and swept <= -self.p.align_sweep_deg:
+            self._align_dir = 1
+        done = self._align_dir > 0 and swept >= self.p.align_sweep_deg
+        if done or self._in_state() > self.p.align_timeout:
             self._log("align_failed", node=self.node)
             self._run(TurnTask(self._heading_theta, self.np), lambda: self._set_state(State.AT_NODE))
             return Command()
-        # QR not in view: sweep to one side, then to the other.
-        targets = [self._heading_theta, self._heading_theta - self.p.align_sweep_deg,
-                   self._heading_theta + self.p.align_sweep_deg]
-        target = targets[self._align_sweep]
-
-        def next_sweep() -> None:
-            self._align_sweep += 1
-            self._set_state(State.ALIGNING)
-
-        self._run(TurnTask(target, self.np, self.p.scan_turn_speed // 2 or 30), next_sweep, State.ALIGNING)
-        return Command()
+        s = self._align_dir * max(30, self.p.scan_turn_speed // 2)
+        return Command(int(s), int(-s))
 
     # ------------------------------------------------------------------ approach
 
