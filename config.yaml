@@ -25,6 +25,7 @@ robot:
   # Speeds in Thymio units (-500 to 500; 500 is roughly 20 cm/s).
   cruise_speed: 90
   turn_speed: 50
+  wheel_trim: 0.015
   # prox.horizontal reading (0 to ~4500) above which the on-robot Aseba program blocks forward motion.
   emergency_stop_threshold: 4000
 
@@ -33,7 +34,7 @@ map: maps/arena.yaml  # one junction, three rooms
 # M2: low-level motion (sar/navigation.py). Calibrate with `python -m tools.nav_check`.
 navigation:
   # Odometry: Thymio speed units -> cm/s and distance between the wheels.
-  speed_to_cms: 0.036
+  speed_to_cms: 0.0336
   wheel_base_cm: 9.56
   turn_tolerance_deg: 3.0
   # Corridor following: P control on the diagonal front IR sensors (0 and 4).

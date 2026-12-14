@@ -39,7 +39,8 @@ def main() -> None:
     args = parser.parse_args()
 
     params = NavParams.from_config(cfg)
-    robot = ThymioRobot(emergency_threshold=cfg["robot"]["emergency_stop_threshold"])
+    robot = ThymioRobot(emergency_threshold=cfg["robot"]["emergency_stop_threshold"],
+                        wheel_trim=cfg["robot"].get("wheel_trim", 0.0))
     odom = Odometry(params)
     period = 0.05
 

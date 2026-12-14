@@ -87,7 +87,8 @@ def run_real(cfg: dict, args) -> tuple[MissionController, dict | None]:
 
     controller = make_controller(cfg)
     detector = Detector.from_config(cfg)
-    robot = ThymioRobot(emergency_threshold=cfg["robot"]["emergency_stop_threshold"])
+    robot = ThymioRobot(emergency_threshold=cfg["robot"]["emergency_stop_threshold"],
+                        wheel_trim=cfg["robot"].get("wheel_trim", 0.0))
     source = args.source if args.source is not None else cfg["camera"]["source"]
     cam = CameraSource(source, cfg["camera"].get("width"), cfg["camera"].get("height"))
     writer = None

@@ -69,12 +69,15 @@ class ThymioRobot:
         await robot.stop()
     """
 
-    def __init__(self, emergency_threshold: int = 4000):
+    def __init__(self, emergency_threshold: int = 4000, wheel_trim: float = 0.0):
         from tdmclient import ClientAsync  # imported here so tests run without tdmclient
 
         self.client = ClientAsync()
         self.node = None
         self.emergency_threshold = emergency_threshold
+        # Compensates a robot that drifts sideways with equal wheel targets: positive slows the
+        # left wheel and speeds up the right one (for a robot that drifts right).
+        self.wheel_trim = wheel_trim
 
     async def connect(self) -> None:
         self.node = await self.client.lock()
@@ -86,6 +89,7 @@ class ThymioRobot:
         await self.node.wait_for_variables({"prox.horizontal", "estop", "motor.left.speed", "motor.right.speed"})
 
     async def set_speed(self, left: float, right: float) -> None:
+        left, right = left * (1 - self.wheel_trim), right * (1 + self.wheel_trim)
         await self.node.set_variables(
             {"motor.left.target": [_clamp(left)], "motor.right.target": [_clamp(right)]}
         )
@@ -102,7 +106,10 @@ class ThymioRobot:
 
     def wheel_speeds(self) -> tuple[int, int]:
         """Measured wheel speeds (for rough odometry; the Thymio has no encoders)."""
-        return int(self.node.v.motor.left.speed), int(self.node.v.motor.right.speed)
+        # Undo the trim so the odometry sees the speeds the controller asked for.
+        left = self.node.v.motor.left.speed / (1 - self.wheel_trim)
+        right = self.node.v.motor.right.speed / (1 + self.wheel_trim)
+        return int(left), int(right)
 
     async def signal_victim(self) -> None:
         await self.node.send_events({"victim": []})
